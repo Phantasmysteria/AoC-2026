@@ -6,7 +6,9 @@ from enum import Enum
 class InputMode(Enum):
     LINES = 0
     LINES_WITH_TRAILING_SPACES = 1
-    GROUPS = 2
+    LINES_SPLIT_CHARS = 2
+    LINE_SPLIT_CHARS = 3
+    GROUPS = 4
 
 # I noticed inputs are rarely different per part in the same day
 def getInputFilename(day: int, part: int = -1) -> str:
@@ -39,6 +41,10 @@ def parseInput(day: int, part: int = -1, inputMode: InputMode = InputMode.LINES,
                 return [item.rstrip() for item in f.readlines()]
             case InputMode.LINES_WITH_TRAILING_SPACES:
                 return [item[:-1] if item[-1] == '\n' else item for item in f.readlines()]
+            case InputMode.LINES_SPLIT_CHARS:
+                return [[x for x in item] for item in f.readlines()]
+            case InputMode.LINE_SPLIT_CHARS:
+                return [x for x in f.readline()]
             case InputMode.GROUPS:
                 return [list(group) for key, group in itertools.groupby([item.rstrip() for item in f.readlines()], lambda x: x == groupSep) if not key]
 
@@ -79,3 +85,9 @@ def printSolution(day: int, givenData: dict[str, Any], testResult: tuple[Any, An
     print()
     print("----------------------------------------------------------------------------------------------")
     print()
+
+def modCycle(num: int, m: int, zeroToMax: bool = False) -> int:
+    modNum = (num + m) % m
+    if zeroToMax and modNum == 0:
+        return m
+    return modNum
