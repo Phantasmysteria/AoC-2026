@@ -237,7 +237,7 @@ def parseInputFile(filename: str, inputMode: InputMode, groupSep: str = " ") -> 
             case InputMode.LINES_WITH_TRAILING_SPACES:
                 return [item[:-1] if item[-1] == '\n' else item for item in f.readlines()]
             case InputMode.LINES_SPLIT_CHARS:
-                return [[x for x in item] for item in f.readlines()]
+                return [[x for x in item.strip()] for item in f.readlines()]
             case InputMode.LINE_SPLIT_CHARS:
                 return [x for x in f.readline()]
             case InputMode.GROUPS:
