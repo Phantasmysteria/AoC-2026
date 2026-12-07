@@ -1,10 +1,14 @@
-from typing import List, Any
 import itertools
 import shutil
+import numpy as np
+import numpy.typing as npt
+
+from typing import List, Any
 from pprint import pformat
 from enum import Enum
 from dataclasses import dataclass
 from glob import glob
+from math import floor, ceil
 
 # So I finally decided to search up how to print until column end
 TERMINAL_COLUMNS = shutil.get_terminal_size().columns
@@ -34,8 +38,9 @@ class CaseSet:
     partTwoActual: int | str = None
 
 class DaySolution:
-    def __init__(self, inputData: Any) -> None:
+    def __init__(self, inputData: Any, caseName: str) -> None:
         self.inputData = inputData
+        self.caseName = caseName
 
     def prepBothParts(self) -> None:
         return
@@ -63,7 +68,7 @@ class DayRunner:
         self.caseSets: dict[str, CaseSet] = getCaseSets(self.day, inputMode, solveStage, groupSep)
         self.caseNames: tuple[str] = tuple(self.caseSets.keys())
 
-    def solveDay(self) -> None:
+    def solveDay(self, printInputs = True) -> None:
         match self.solveStage:
 
             case SolveStage.PART_ONE_TEST | SolveStage.PART_ONE_SELF:
@@ -73,7 +78,7 @@ class DayRunner:
                     
                     caseInputData = self.caseSets[caseName].inputData
                     
-                    daySol = self.daySolution(inputData = caseInputData)
+                    daySol = self.daySolution(inputData = caseInputData, caseName = caseName)
                     daySol.prepBothParts()
 
                     result = daySol.solveBothParts()[0]
@@ -89,7 +94,7 @@ class DayRunner:
                     
                     caseInputData = self.caseSets[caseName].inputData
                     
-                    daySol = self.daySolution(inputData = caseInputData)
+                    daySol = self.daySolution(inputData = caseInputData, caseName = caseName)
                     daySol.prepBothParts()
 
                     result = daySol.solveBothParts()[1]
@@ -103,7 +108,7 @@ class DayRunner:
                 for caseName in self.caseNames:
                     caseInputData = self.caseSets[caseName].inputData
                     
-                    daySol = self.daySolution(inputData = caseInputData)
+                    daySol = self.daySolution(inputData = caseInputData, caseName = caseName)
                     daySol.prepBothParts()
 
                     result = daySol.solveBothParts()
@@ -113,9 +118,9 @@ class DayRunner:
                     self.caseSets[caseName].partOneActual = result[0]
                     self.caseSets[caseName].partTwoActual = result[1]
 
-        self.printResults()
+        self.printResults(printInputs)
 
-    def printResults(self) -> None:
+    def printResults(self, printInputs = True) -> None:
         print()
         print("=" * TERMINAL_COLUMNS)
         print(f"DAY {self.day} - {str(self.solveStage)}")
@@ -129,7 +134,8 @@ class DayRunner:
                         continue
 
                     print(caseName)
-                    print(f"Input: {self.caseSets[caseName].inputData}")
+                    if printInputs:
+                        print(f"Input: {self.caseSets[caseName].inputData}")
                     print()
 
                     if self.caseSets[caseName].partOneExpected is None:
@@ -144,7 +150,8 @@ class DayRunner:
             case SolveStage.PART_ONE_SELF:
                 for caseName in self.caseNames:
                     print(caseName)
-                    print(f"Input: {self.caseSets[caseName].inputData}")
+                    if printInputs:
+                        print(f"Input: {self.caseSets[caseName].inputData}")
                     print()
 
                     if self.caseSets[caseName].partOneExpected is None:
@@ -162,7 +169,8 @@ class DayRunner:
                         continue
 
                     print(caseName)
-                    print(f"Input: {self.caseSets[caseName].inputData}")
+                    if printInputs:
+                        print(f"Input: {self.caseSets[caseName].inputData}")
                     print()
 
                     if self.caseSets[caseName].partTwoExpected is None:
@@ -177,7 +185,8 @@ class DayRunner:
             case SolveStage.PART_TWO_SELF:
                 for caseName in self.caseNames:
                     print(caseName)
-                    print(f"Input: {self.caseSets[caseName].inputData}")
+                    if printInputs:
+                        print(f"Input: {self.caseSets[caseName].inputData}")
                     print()
 
                     if self.caseSets[caseName].partTwoExpected is None:
@@ -192,7 +201,8 @@ class DayRunner:
             case SolveStage.ALL:
                 for caseName in self.caseNames:
                     print(caseName)
-                    print(f"Input: {self.caseSets[caseName].inputData}")
+                    if printInputs:
+                        print(f"Input: {self.caseSets[caseName].inputData}")
                     print()
 
                     if self.caseSets[caseName].partOneExpected is None:
@@ -212,6 +222,92 @@ class DayRunner:
     def __repr__(self) -> str:
         return f"DayRunner(Day {self.day}, \nCases: {pformat(self.caseSets)})"
 
+class Grid2D:
+    def __init__(self, isString: bool = False, content: np.ndarray[tuple[int, int]] = None, height: int = 1, width: int = 1) -> None:
+        self.height = height
+        self.width = width
+        self.grid: np.ndarray[tuple[int, int]] = np.zeros((height, width), dtype=(str if isString else int))
+        self.isString = isString
+
+        self.orientations = None
+
+        if content is not None:
+            self.grid = content
+            self.height, self.width = content.shape
+
+    def createGridOrientations(self) -> None:
+        self.orientations = (
+            self.grid,
+            np.rot90(self.grid, k=1),
+            np.rot90(self.grid, k=2),
+            np.rot90(self.grid, k=3),
+            np.flip(self.grid, axis=1),
+            np.rot90(np.flip(self.grid, axis=1), k=1),
+            np.rot90(np.flip(self.grid, axis=1), k=2),
+            np.rot90(np.flip(self.grid, axis=1), k=3)
+        )
+
+    def getOffsetNeighbours(self, row: int, col: int, adjCoords: tuple[tuple[int, int]], wrap = False, indices = False) -> List[Any]:
+        neighbourCoords = [(r, c) for r, c, b in [self.offset(row, col, x, y, wrap = wrap) for x, y in adjCoords] if b]
+
+        if indices:
+            return neighbourCoords
+
+        ret = [self.grid[x,y] for x, y in neighbourCoords]
+
+        return list(map(int, ret)) if not self.isString else ret
+
+    def getMidpoint(self, floorRow = True, floorCol = True, index = False) -> tuple[int, int] | Any:
+        midpointRow = (self.height - 1) / 2
+        midpointCol = (self.width - 1) / 2
+
+        midpointRow = floor(midpointRow) if floorRow else ceil(midpointRow)
+        midpointCol = floor(midpointCol) if floorCol else ceil(midpointCol)
+        
+        if index:
+            return (midpointRow, midpointCol)
+        return self.grid[midpointRow, midpointCol]
+
+    # Clockwise (up, right, down, left)
+    def getFourNeighbours(self, row: int, col: int, wrap = False, indices = False) -> List[Any]:
+        return self.getOffsetNeighbours(
+            row = row,
+            col = col,
+            adjCoords = ((-1, 0), (0, 1), (1, 0), (0, -1)),
+            wrap = wrap,
+            indices = indices
+        )
+
+    # Clockwise (N, NE, E, SE, S, SW, W, NW)
+    def getEightNeighbours(self, row: int, col: int, wrap = False, indices = False) -> List[Any]:
+        return self.getOffsetNeighbours(
+            row = row,
+            col = col,
+            adjCoords = ((-1, 0), (-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1), (-1, -1)),
+            wrap = wrap,
+            indices = indices
+        )
+
+    def offset(self, row1: int, col1: int, row2: int, col2: int, wrap = False) -> tuple[int, int, bool]:
+        targetRow = row1 + row2
+        targetCol = col1 + col2
+        if not wrap:
+            return (targetRow, targetCol, self.checkBounds(targetRow, targetCol))
+        return (targetRow % self.height, targetCol % self.width, True)
+
+
+    def checkBounds(self, row: int, col: int) -> bool:
+        return (0 <= row < self.height) and (0 <= col < self.width)
+
+    def __getitem__(self, key: Any) -> Any:
+        return self.grid[key]
+
+    def __setitem__(self, key: Any, value: Any) -> None:
+        self.grid[key] = value
+
+    def __repr__(self) -> str:
+        return str(self.grid)
+    
 
 def getCaseSets(day: str, inputMode: InputMode, solveStage: SolveStage, groupSep: str = " ") -> dict[str, CaseSet]:
     caseSets: dict[str, CaseSet] = {}
